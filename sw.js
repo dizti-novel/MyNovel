@@ -1,4 +1,4 @@
-const CACHE = "mynovel-shell-v9";
+const CACHE = "mynovel-shell-v10";
 
 const FILES = [
   "./",
@@ -31,10 +31,25 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
 
   if (url.origin === location.origin) {
-    event.respondWith(
-      caches.match(event.request).then(response =>
-        response || fetch(event.request)
-      )
-    );
+    const isAppShell = /\\/(?:app\\.js|index\\.html|sw\\.js)$/.test(url.pathname) || url.pathname.endsWith("/");
+    if (isAppShell) {
+      event.respondWith(
+        fetch(event.request).then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then(cache => cache.put(event.request, copy));
+          }
+          return response;
+        }).catch(async () => {
+          const cached = await caches.match(event.request);
+          if (cached) return cached;
+          return caches.match("./index.html");
+        })
+      );
+    } else {
+      event.respondWith(
+        caches.match(event.request).then(response => response || fetch(event.request))
+      );
+    }
   }
 });
