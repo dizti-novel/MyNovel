@@ -60,7 +60,7 @@ let prompt=`한국어 소설 본문을 작성한다. 설정을 지키고 요약�
 ${compactBase}
 ${nextNo}화. ${replaceIndex===null?"첫 화의 도입 장면부터 시작한다.":"이전 화의 흐름을 이어간다."}
 전개: ${clip(choice,120)||"자연스럽게 사건을 진행한다"}
-약 300~500자의 짧은 초고. 첫 줄은 '제목: 제목', 다음 줄부터 본문.`;
+약 120~200자의 짧은 초고. 첫 줄은 '제목: 제목', 다음 줄부터 본문.`;
 let startedAt=Date.now(),maxChars=500,firstToken=false,stage="모델 요청 시작 중";
 $("generationPhase").textContent="짧은 입력으로 첫 화 생성 중";
 $("generationBar").parentElement.classList.add("waiting");
@@ -74,11 +74,11 @@ const waitTimer=setInterval(()=>{
 },1000);
 let textOut;
 try{
- stage="긴 입력 본문 생성 중 · 일반 생성 방식";
+ stage="짧은 본문 생성 중 · 완료 후 한 번에 표시";
  $("generationPhase").textContent=stage;
  const result=await engine.createChatCompletion({
   messages:[{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],
-  temperature:0.85,top_p:0.92,top_k:40,max_tokens:256,stream:false
+  temperature:0.85,top_p:0.92,top_k:40,max_tokens:96,stream:false
  });
  textOut=(result?.choices?.[0]?.message?.content||"").trim();
  if(textOut){firstToken=true;updateGeneration(textOut,maxChars,startedAt,"본문 생성 완료")}
