@@ -52,22 +52,22 @@ let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
 const clip=(value,max)=>String(value||"").trim().slice(0,max);
 const chars=p.characters.slice(0,4).map(c=>[
  "이름: "+clip(c.name,40),
- "외형: "+clip(c.appearance,100),
- "성격: "+clip(c.personality,140),
- "말투/배경: "+clip(c.voice,100)
+ "외형: "+clip(c.appearance,55),
+ "성격: "+clip(c.personality,75),
+ "말투/배경: "+clip(c.voice,55)
 ].filter(x=>!x.endsWith(": ")).join(" / ")).filter(Boolean);
-const rels=p.relations.slice(0,4).map(r=>clip((r.a||"")+" ↔ "+(r.b||"")+": "+(r.detail||""),180)).filter(Boolean);
+const rels=p.relations.slice(0,4).map(r=>clip((r.a||"")+" ↔ "+(r.b||"")+": "+(r.detail||""),90)).filter(Boolean);
 const setting=[
  "작품: "+clip(p.title,70),
- "기본 상황/갈등: "+clip(p.premise,500),
- "세계관: "+clip(p.world,650),
+ "기본 상황/갈등: "+clip(p.premise,220),
+ "세계관: "+clip(p.world,250),
  "장르/분위기: "+clip(p.genre,100),
- "문체/시점: "+clip(p.style,180),
- "집필 지침: "+clip(p.rules,300),
+ "문체/시점: "+clip(p.style,80),
+ "집필 지침: "+clip(p.rules,100),
  chars.length?"인물:\n"+chars.join("\n"):"",
  rels.length?"관계:\n"+rels.join("\n"):""
-].filter(Boolean).join("\n").slice(0,2200);
-const previous=replaceIndex===null&&p.chapters.length?clip(p.chapters[p.chapters.length-1].text,900):"";
+].filter(Boolean).join("\n").slice(0,900);
+const previous=replaceIndex===null&&p.chapters.length?clip(p.chapters[p.chapters.length-1].text,250):"";
 const prompt=`반드시 한국어로만 작성한다. 영어 문장, 영어 제목, 번역투를 쓰지 않는다.
 너는 한국어 장편소설 작가다. 아래 설정을 지키며 독자가 장면을 직접 보는 듯한 소설을 쓴다.
 설정:
@@ -105,7 +105,7 @@ try{
    {role:"system",content:"당신은 한국어 소설만 쓰는 작가다. 출력은 반드시 자연스러운 한국어여야 한다. 영어로 답하지 않는다. 제목이나 메타 설명을 출력하지 않는다."},
    {role:"user",content:prompt}
   ],
-  temperature:0.72,top_p:0.9,top_k:40,max_tokens:384,stream:true,return_progress:true,
+  temperature:0.72,top_p:0.9,top_k:40,max_tokens:160,stream:true,return_progress:true,
   onData:chunk=>{
    if(chunk.prompt_progress){
     const pg=chunk.prompt_progress;
@@ -115,7 +115,7 @@ try{
    const part=chunk.choices?.[0]?.delta?.content||"";
    if(part){
     output+=part;firstToken=true;
-    updateGeneration(output,1200,startedAt,"한국어 본문과 다음 선택지 생성 중");
+    updateGeneration(output,500,startedAt,"한국어 본문과 다음 선택지 생성 중");
    }
   }
  });
