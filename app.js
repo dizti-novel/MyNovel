@@ -49,7 +49,8 @@ async function generateChapter(choice="",replaceIndex=null){if(busy)return;let p
 busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextChoices").classList.add("hidden");$("generationBar").style.width="0%";$("generationPreview").textContent="";$("generationStats").textContent="생성 속도를 측정하고 있어요…";$("generationPhase").textContent="준비 중";setStatus("AI가 이야기를 작성하고 있어요. 생성 중에는 본문이 아래에 실시간으로 표시됩니다.");
 try{
 let base=projectContext(p),history=recentContext(p);let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
-let prompt=`너는 사용자의 설정을 엄격하게 지키는 한국어 장편소설 작가다. 설정에 없는 사실을 확정하지 말고, 인물의 성격과 말투 및 관계의 비대칭성을 유지하라. 장면을 요약하지 말고 실제 소설 본문으로 작성하라. 충분한 감각적 묘사와 자연스러운 대화를 사용하되 같은 표현을 반복하지 말라. 모든 등장인물은 성인으로 설정된 경우에만 성적 상황을 다룬다. 미성년자 성적 묘사는 생성하지 않는다.\n\n${base}\n\n이전 이야기:\n${history||"(첫 화)"}\n\n이번 화에서 진행할 전개: ${choice||"사용자가 지정한 전개 없이 설정과 첫 상황에 맞춰 자연스럽게 시작"}\n\n${nextNo}화를 작성하라. 목표 분량은 약 ${p.length}자다. 첫 줄에 '제목: '을 붙이고, 그 다음 줄부터 본문을 작성하라.`;
+const compactBase=base.split("\n").filter(line=>!/^([^:]+):\\s*$/.test(line)).join("\n");
+let prompt=`한국어 소설을 쓴다. 아래 설정을 지키고 인물의 성격과 관계를 일관되게 유지한다. 요약하지 말고 장면과 대화가 있는 실제 본문을 쓴다. 성적 상황은 등장인물이 모두 성인일 때만 다룬다.\n\n${compactBase}\n\n${history?"이전 이야기:\n"+history:"첫 화다. 설정에 맞는 자연스러운 도입부부터 시작한다."}\n\n전개: ${choice||"별도 지정 없음"}\n${nextNo}화. 약 ${Math.min(p.length,1200)}자. 첫 줄은 '제목: 제목'으로 시작하고 다음 줄부터 본문을 쓴다.`;
 let startedAt=Date.now(),maxChars=Math.round(p.length*1.25),firstToken=false;
 $("generationPhase").textContent="모델이 문맥을 읽는 중";
 $("generationBar").parentElement.classList.add("waiting");
@@ -63,7 +64,7 @@ const waitTimer=setInterval(()=>{
 },1000);
 let textOut;
 try{
- textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],Math.min(4096,Math.max(900,Math.round(p.length*1.7))),(part,all)=>{
+ textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],Math.min(1500,Math.max(700,Math.round(Math.min(p.length,1200)*1.25))),(part,all)=>{
   if(!firstToken){firstToken=true;$("generationBar").parentElement.classList.remove("waiting")}
   updateGeneration(all,maxChars,startedAt,"본문 생성 중")
  });
