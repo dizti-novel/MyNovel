@@ -127,6 +127,26 @@ $("testModel").onclick=async()=>{
  }
 };
 
+$("testLongPlain").onclick=async()=>{
+ if(!engine){$("modelStatus").textContent="먼저 모델을 불러와 주세요.";return}
+ if(busy){$("modelStatus").textContent="다른 AI 작업이 진행 중입니다.";return}
+ const btn=$("testLongPlain");btn.disabled=true;busy=true;
+ $("startStory").disabled=true;$("submitCustom").disabled=true;$("unloadModel").disabled=true;
+ const started=Date.now();
+ const longInput=("한국어 소설의 설정과 문맥을 정확히 읽고, 핵심 사건과 인물의 행동을 이해한 뒤 간결하게 응답한다. ").repeat(12)+"마지막 지시: 다른 설명 없이 테스트 성공이라고 출력해.";
+ $("modelStatus").className="status";
+ $("modelStatus").textContent="긴 입력 일반 테스트 시작 · "+longInput.length+"자 · 경과 0초";
+ const timer=setInterval(()=>$("modelStatus").textContent="긴 입력 일반 테스트 · "+longInput.length+"자 · 경과 "+formatTime((Date.now()-started)/1000),1000);
+ try{
+  const result=await engine.createChatCompletion({messages:[{role:"system",content:"간결하게 답한다."},{role:"user",content:longInput}],max_tokens:48,temperature:0.2,top_p:0.9,top_k:40,stream:false});
+  clearInterval(timer);
+  const answer=result?.choices?.[0]?.message?.content||"";
+  $("modelStatus").className="status "+(answer?"good":"bad");
+  $("modelStatus").textContent=answer?"긴 입력 일반 테스트 성공 · "+answer+" · "+formatTime((Date.now()-started)/1000):"요청은 끝났지만 응답이 비어 있습니다.";
+ }catch(e){$("modelStatus").className="status bad";$("modelStatus").textContent="긴 입력 일반 테스트 오류: "+(e?.message||e)}
+ finally{clearInterval(timer);busy=false;btn.disabled=false;$("startStory").disabled=false;$("submitCustom").disabled=false;$("unloadModel").disabled=false}
+};
+
 $("testLongModel").onclick=async()=>{
  if(!engine){$("modelStatus").textContent="먼저 모델을 불러와 주세요.";return}
  if(busy){$("modelStatus").textContent="다른 AI 작업이 진행 중입니다.";return}
