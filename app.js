@@ -74,3 +74,4 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredIns
 $("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else alert("Chrome 메뉴(⋮)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.")};
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 loadProjects().then(data=>{projects=data;renderProjects()}).catch(()=>renderProjects());
+window.__mynovelAppReady=true;
