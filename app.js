@@ -50,17 +50,37 @@ busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextC
 try{
 let base=projectContext(p),history=recentContext(p);let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
 const clip=(value,max)=>String(value||"").trim().slice(0,max);
-const parts=[["작품",clip(p.title,60)],["기본 상황",clip(p.premise,220)],["세계관",clip(p.world,260)],["장르",clip(p.genre,70)],["문체",clip(p.style,100)],["집필 지침",clip(p.rules,140)]].filter(([,v])=>v).map(([k,v])=>k+": "+v);
-const chars=p.characters.slice(0,2).map(c=>[clip(c.name,40),clip(c.appearance,90),clip(c.personality,90),clip(c.voice,70)].filter(Boolean).join(" / ")).filter(Boolean);
-const rels=p.relations.slice(0,2).map(r=>clip((r.a||"")+" ↔ "+(r.b||"")+": "+(r.detail||""),140)).filter(Boolean);
-if(chars.length)parts.push("인물: "+chars.join(" | "));
-if(rels.length)parts.push("관계: "+rels.join(" | "));
-const compactBase=parts.join("\n").slice(0,180);
-let prompt=`한국어 소설 본문을 작성한다. 설정을 지키고 요약하지 말고 장면과 대화를 쓴다. 성적 상황은 등장인물이 모두 성인일 때만 다룬다.
+const chars=p.characters.slice(0,5).map(c=>[
+ "이름: "+clip(c.name,60),
+ "외형: "+clip(c.appearance,220),
+ "성격/가치관: "+clip(c.personality,260),
+ "말투/배경/비밀: "+clip(c.voice,220)
+].filter(x=>!x.endsWith(": ")).join("\n")).filter(Boolean);
+const rels=p.relations.slice(0,5).map(r=>clip((r.a||"인물 A")+" ↔ "+(r.b||"인물 B")+": "+(r.detail||""),400)).filter(Boolean);
+const contextParts=[
+ "작품 제목: "+clip(p.title,100),
+ "기본 상황과 핵심 갈등: "+clip(p.premise,1000),
+ "세계관과 배경: "+clip(p.world,1200),
+ "장르와 분위기: "+clip(p.genre,250),
+ "문체와 시점: "+clip(p.style,500),
+ "반드시 지킬 집필 지침: "+clip(p.rules,700)
+].filter(x=>!x.endsWith(": "));
+if(chars.length)contextParts.push("등장인물:\n"+chars.join("\n---\n"));
+if(rels.length)contextParts.push("인물 관계:\n"+rels.join("\n"));
+const compactBase=contextParts.join("\n\n").slice(0,3600);
+let prompt=`너는 장편 한국어 소설을 쓰는 전문 작가다. 아래 작품 설정을 정확히 반영해 실제 소설 장면을 집필하라.
+[절대 준수]
+- 설정에 없는 인물의 성격, 능력, 과거, 세계 규칙을 임의로 만들거나 기존 설정과 모순되게 바꾸지 않는다.
+- 인물은 각자의 성격과 말투에 맞게 행동하고 대화한다. 관계의 긴장과 감정의 비대칭성을 장면 속 행동으로 드러낸다.
+- 요약, 줄거리 설명, 작품 제목 나열, 설정 재진술을 하지 않는다. 독자가 현장에 있는 것처럼 구체적인 행동·대사·감각 묘사로 쓴다.
+- 문체와 시점 지침을 따른다. 앞선 화가 있다면 사건과 감정의 연속성을 유지한다.
+- 성적 상황은 등장인물이 모두 성인일 때만 다룬다.
+[작품 설정]
 ${compactBase}
-${nextNo}화. ${replaceIndex===null?"첫 화의 도입 장면부터 시작한다.":"이전 화의 흐름을 이어간다."}
-전개: ${clip(choice,120)||"자연스럽게 사건을 진행한다"}
-약 50~90자의 짧은 초고. 첫 줄은 '제목: 제목', 다음 줄부터 본문.`;
+[집필 지시]
+${nextNo}화. ${replaceIndex===null?"첫 장면부터 시작하되, 기본 상황을 장면으로 자연스럽게 보여준다.":"앞선 화의 마지막 사건과 감정에서 끊김 없이 이어간다."}
+이번 화에서 선택된 전개: ${clip(choice,350)||"기본 상황과 인물의 목표에서 자연스럽게 출발해 사건을 진행한다."}
+제목이나 번호를 출력하지 말고 소설 본문만 작성한다. 최소한 하나의 구체적인 장면을 완결된 문단들로 보여주고, 설정에 맞는 인물의 대화를 포함한다. 가능한 한 충분한 분량으로 쓰되 이야기를 반복하거나 문장을 채우지 않는다.`;
 let startedAt=Date.now(),maxChars=500,firstToken=false,stage="모델 요청 시작 중";
 $("generationPhase").textContent="짧은 입력으로 첫 화 생성 중";
 $("generationBar").parentElement.classList.add("waiting");
@@ -86,8 +106,12 @@ try{
 $("generationBar").style.width="100%";$("generationStats").textContent=textOut.length.toLocaleString("ko-KR")+"자 생성 완료 · "+formatTime((Date.now()-startedAt)/1000)+" 소요";$("generationPhase").textContent="본문 저장 중";
 let titleMatch=textOut.match(/^제목\s*:\s*(.+)$/m),title=titleMatch?titleMatch[1].trim():`${nextNo}화`;let body=textOut.replace(/^제목\s*:\s*.+\n?/m,"").trim();
 if(replaceIndex!==null)p.chapters.splice(replaceIndex);p.chapters.push({id:uid(),title,text:body,choice,choices:[]});p.updated=Date.now();persist();renderWriting();setStatus("본문 완성. 다음 전개 선택지를 만들고 있어요.");
-let choicePrompt=`다음 화에서 가능한 전개 선택지 ${p.choiceCount}개를 제안해라. 방금까지의 이야기와 캐릭터 성격, 관계성을 반영하고 서로 확연히 다른 방향이어야 한다. 한 줄에 하나씩, 번호나 설명 없이 선택지 문장만 출력하라.`;
-$("generationPhase").textContent="다음 전개 선택지 만드는 중";let raw=await ask([{role:"system",content:"너는 인터랙티브 소설의 스토리 설계자다."},{role:"user",content:`${base}\n\n최근 이야기:\n${recentContext(p)}\n\n${choicePrompt}`}],500,(part,all)=>{$("generationPreview").textContent=all;$("generationStats").textContent="선택지 생성 중…";$("generationBar").style.width="100%"});
+let choicePrompt=`다음 화의 전개 선택지 ${p.choiceCount}개를 만든다.
+작품 설정, 각 인물의 성격·목표·말투, 인물 사이의 구체적인 관계, 방금 생성된 본문의 사건과 마지막 상황을 모두 반영한다.
+각 선택지는 독자가 실제로 고를 수 있는 구체적인 행동 또는 결정이어야 한다. "대화를 나눈다", "단서를 찾는다"처럼 설정과 무관한 상투적 문구는 금지한다.
+선택지마다 서로 다른 인물의 목표·갈등·결과를 향하게 하고, 이미 확정된 설정이나 인물 성격을 바꾸지 않는다.
+한 줄에 선택지 하나만 출력하고 번호·머리말·해설은 쓰지 않는다.`;
+$("generationPhase").textContent="작품 설정과 방금 쓴 본문을 반영해 선택지 만드는 중";let raw=await ask([{role:"system",content:"너는 작품 설정의 연속성을 엄격하게 지키는 인터랙티브 소설 플래너다. 추상적인 범용 선택지를 만들지 말고 현재 이야기에서만 성립하는 구체적 선택지를 제안한다."},{role:"user",content:`${base}\n\n최근 이야기와 방금 생성된 장면:\n${recentContext(p)}\n\n${choicePrompt}`}],256,(part,all)=>{$("generationPreview").textContent=all;$("generationStats").textContent="선택지 생성 중…";$("generationBar").style.width="100%"});
 let choices=raw.split("\n").map(x=>x.replace(/^\s*[-*•\d.)]+\s*/,"").trim()).filter(x=>x.length>5).slice(0,p.choiceCount);
 if(choices.length<2)choices=["주요 인물과의 대화를 통해 숨겨진 감정을 확인한다.","사건의 단서를 쫓아 새로운 장소로 향한다.","예상치 못한 외부 사건으로 갈등이 심화된다."].slice(0,p.choiceCount);
 p.chapters[p.chapters.length-1].choices=choices;p.updated=Date.now();persist();renderWriting();setStatus("완료! 다음 전개를 선택해 주세요.","good");
