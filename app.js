@@ -76,10 +76,12 @@ ${previous?"직전 화의 마지막 내용(연속성 유지):\n"+previous:""}
 이번 화의 전개: ${clip(choice,220)||"첫 장면에서 인물과 핵심 갈등을 행동과 대화로 자연스럽게 드러낸다."}
 규칙:
 - 제목, 화수, 설명, 요약, 머리말을 쓰지 말고 본문부터 시작한다.
-- 설정된 인물의 성격과 관계를 행동과 대사에 반영한다.
-- 세계관에 없는 설정을 임의로 추가하지 않는다.
-- 자연스러운 한국어 문장으로 구체적인 장면을 쓴다.
-- 본문은 충분한 길이의 여러 문단으로 쓴다.
+- 절대로 줄거리 요약이나 인물 소개문을 쓰지 않는다. 실제 소설의 한 장면을 지금 눈앞에서 벌어지는 것처럼 서술한다.
+- “A는 ~한 상황에서”, “두 사람은 서로 ~한 마음으로”, “~에 대해 걱정하며” 같은 사건 요약·심리 분석 문장을 쓰지 않는다.
+- 인물의 감정은 표정, 시선, 손짓, 침묵, 행동과 실제 대사로 드러낸다. 인물의 말은 각자의 말투와 성격에 맞게 쓴다.
+- 한 문단 안에서 행동, 감각적 묘사, 대사를 자연스럽게 연결한다. 독자가 장면을 상상할 수 있도록 구체적으로 쓴다.
+- 설정된 인물의 성격과 관계를 행동과 대사에 반영하고, 세계관에 없는 설정은 임의로 추가하지 않는다.
+- 본문은 최소 5개 문단의 완결된 장면으로 쓴다. 짧은 설명문 몇 줄로 끝내지 않는다.
 출력 형식은 반드시 아래처럼 한다.
 [본문]
 소설 본문
@@ -88,7 +90,7 @@ ${previous?"직전 화의 마지막 내용(연속성 유지):\n"+previous:""}
 2. 서로 다른 방향의 구체적인 행동
 3. 또 다른 구체적인 행동
 선택지는 ${p.choiceCount}개 작성한다.`;
-let startedAt=Date.now(),output="",firstToken=false,stage="짧아진 문맥으로 본문 생성 중";
+let startedAt=Date.now(),output="",firstToken=false,stage="3B 모델로 장면 집필 중";
 $("generationPhase").textContent=stage;
 $("generationBar").parentElement.classList.add("waiting");
 $("generationStats").textContent="첫 토큰 대기 중 · 경과 0초";
@@ -105,7 +107,7 @@ try{
    {role:"system",content:"당신은 한국어 소설만 쓰는 작가다. 출력은 반드시 자연스러운 한국어여야 한다. 영어로 답하지 않는다. 제목이나 메타 설명을 출력하지 않는다."},
    {role:"user",content:prompt}
   ],
-  temperature:0.72,top_p:0.9,top_k:40,max_tokens:160,stream:true,return_progress:true,
+  temperature:0.82,top_p:0.9,top_k:40,max_tokens:512,stream:true,return_progress:true,
   onData:chunk=>{
    if(chunk.prompt_progress){
     const pg=chunk.prompt_progress;
@@ -149,7 +151,7 @@ $("exportProject").onclick=()=>{let p=current();if(p)download(p,`${(p.title||"no
 $("exportAllBtn").onclick=()=>download({format:"mynovel-backup-v1",projects},`mynovel-backup-${new Date().toISOString().slice(0,10)}.json`);
 $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());let arr=Array.isArray(d.projects)?d.projects:[d];arr.forEach(p=>{if(p&&p.id&&Array.isArray(p.chapters)){p.id=uid();projects.push(p)}});persist();alert("가져오기를 완료했어요.")}catch{alert("올바른 MY NOVEL 백업 파일이 아닙니다.")}e.target.value=""};
-$("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");$("modelStatus").textContent="WASM 엔진을 준비하고 모델을 다운로드합니다. 첫 실행은 시간이 걸릴 수 있어요.";$("modelStatus").className="status";$("loadModel").disabled=true;try{const {Wllama}=await import("https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/index.js");const WASM_PATHS={default:"https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/wasm/wllama.wasm"};engine=new Wllama(WASM_PATHS,{allowOffline:true,parallelDownloads:3});await engine.loadModelFromHF({repo:"Qwen/Qwen2.5-1.5B-Instruct-GGUF",file:"qwen2.5-1.5b-instruct-q4_k_m.gguf"},{n_gpu_layers:0,n_ctx:4096,n_parallel:1,n_batch:256,progressCallback:p=>{let pct=p.total?Math.round(p.loaded/p.total*100):0;$("modelStatus").textContent="모델 다운로드 중… "+pct+"%";$("progressBar").style.width=pct+"%";}});$("modelStatus").textContent="모델 준비 완료. CPU 기반 로컬 AI를 사용할 수 있어요.";$("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%"}catch(e){if(engine){try{await engine.exit()}catch{}engine=null}$("modelStatus").textContent="모델을 불러오지 못했습니다: "+(e?.message||e);$("modelStatus").className="status bad"}finally{$("loadModel").disabled=false}};
+$("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");$("modelStatus").textContent="WASM 엔진을 준비하고 모델을 다운로드합니다. 첫 실행은 시간이 걸릴 수 있어요.";$("modelStatus").className="status";$("loadModel").disabled=true;try{const {Wllama}=await import("https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/index.js");const WASM_PATHS={default:"https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/wasm/wllama.wasm"};engine=new Wllama(WASM_PATHS,{allowOffline:true,parallelDownloads:3});await engine.loadModelFromHF({repo:"Qwen/Qwen2.5-3B-Instruct-GGUF",file:"qwen2.5-3b-instruct-q4_k_m.gguf"},{n_gpu_layers:0,n_ctx:4096,n_parallel:1,n_batch:128,progressCallback:p=>{let pct=p.total?Math.round(p.loaded/p.total*100):0;$("modelStatus").textContent="모델 다운로드 중… "+pct+"%";$("progressBar").style.width=pct+"%";}});$("modelStatus").textContent="모델 준비 완료. CPU 기반 로컬 AI를 사용할 수 있어요.";$("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%"}catch(e){if(engine){try{await engine.exit()}catch{}engine=null}$("modelStatus").textContent="모델을 불러오지 못했습니다: "+(e?.message||e);$("modelStatus").className="status bad"}finally{$("loadModel").disabled=false}};
 $("unloadModel").onclick=async()=>{if(engine){try{await engine.exit()}catch{}engine=null}$("modelBadge").textContent="AI 미연결";$("modelStatus").textContent="모델을 메모리에서 해제했어요.";$("progressBar").style.width="0%"};
 $("testModel").onclick=async()=>{
  if(!engine){$("modelStatus").textContent="먼저 모델을 불러와 주세요.";return}
