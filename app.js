@@ -49,7 +49,7 @@ async function generateChapter(choice="",replaceIndex=null){if(busy)return;let p
 busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextChoices").classList.add("hidden");$("generationBar").style.width="0%";$("generationPreview").textContent="";$("generationStats").textContent="생성 속도를 측정하고 있어요…";$("generationPhase").textContent="준비 중";setStatus("AI가 이야기를 작성하고 있어요. 생성 중에는 본문이 아래에 실시간으로 표시됩니다.");
 try{
 let base=projectContext(p),history=recentContext(p);let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
-const compactBase=base.split("\n").filter(line=>!/^([^:]+):\\s*$/.test(line)).join("\n");
+const compactBase=base.split("\n").filter(line=>line.trim()&&!line.trim().endsWith(":")).join("\n");
 let prompt=`한국어 소설을 쓴다. 아래 설정을 지키고 인물의 성격과 관계를 일관되게 유지한다. 요약하지 말고 장면과 대화가 있는 실제 본문을 쓴다. 성적 상황은 등장인물이 모두 성인일 때만 다룬다.\n\n${compactBase}\n\n${history?"이전 이야기:\n"+history:"첫 화다. 설정에 맞는 자연스러운 도입부부터 시작한다."}\n\n전개: ${choice||"별도 지정 없음"}\n${nextNo}화. 약 ${Math.min(p.length,1200)}자. 첫 줄은 '제목: 제목'으로 시작하고 다음 줄부터 본문을 쓴다.`;
 let startedAt=Date.now(),maxChars=Math.round(p.length*1.25),firstToken=false;
 $("generationPhase").textContent="모델이 문맥을 읽는 중";
