@@ -44,7 +44,7 @@ $("chapters").querySelectorAll("[data-rewrite]").forEach(b=>b.onclick=()=>{let n
 $("chapters").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(p.chapters[Number(b.dataset.copy)].text);alert("복사했어요.")});
 let last=p.chapters[p.chapters.length-1];$("nextChoices").classList.toggle("hidden",!last||!last.choices?.length);if(last?.choices?.length)renderChoices(last.choices)}
 function renderChoices(choices){$("choiceList").innerHTML=choices.map((c,i)=>`<button class="choice" data-choice="${i}">${String.fromCharCode(65+i)}. ${esc(c)}</button>`).join("");$("choiceList").querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>generateChapter(choices[Number(b.dataset.choice)]))}
-async function ask(messages,maxTokens=1200,onChunk=null){if(!engine)throw Error("먼저 서재 화면에서 로컬 모델을 불러와 주세요.");let stream=await engine.createChatCompletion({messages,temperature:0.85,top_p:0.92,top_k:40,max_tokens:maxTokens,stream:true});let output="";for await(const chunk of stream){let part=chunk.choices?.[0]?.delta?.content||"";if(part){output+=part;if(onChunk)onChunk(part,output)}}return output.trim()}
+async function ask(messages,maxTokens=1200,onChunk=null,onPhase=null){if(!engine)throw Error("먼저 서재 화면에서 로컬 모델을 불러와 주세요.");if(onPhase)onPhase("모델 요청 전달 중");let stream=await engine.createChatCompletion({messages,temperature:0.85,top_p:0.92,top_k:40,max_tokens:maxTokens,stream:true});if(onPhase)onPhase("첫 토큰 생성 대기 중");let output="";for await(const chunk of stream){let part=chunk.choices?.[0]?.delta?.content||"";if(part){output+=part;if(onChunk)onChunk(part,output)}}return output.trim()}
 async function generateChapter(choice="",replaceIndex=null){if(busy)return;let p=current();if(!p)return;if(!engine){alert("먼저 서재 화면에서 로컬 AI 모델을 불러와 주세요.");view("library");return}
 busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextChoices").classList.add("hidden");$("generationBar").style.width="0%";$("generationPreview").textContent="";$("generationStats").textContent="생성 속도를 측정하고 있어요…";$("generationPhase").textContent="준비 중";setStatus("AI가 이야기를 작성하고 있어요. 생성 중에는 본문이 아래에 실시간으로 표시됩니다.");
 try{
@@ -61,15 +61,15 @@ ${compactBase}
 ${nextNo}화. ${replaceIndex===null?"첫 화의 도입 장면부터 시작한다.":"이전 화의 흐름을 이어간다."}
 전개: ${clip(choice,120)||"자연스럽게 사건을 진행한다"}
 약 300~500자의 짧은 초고. 첫 줄은 '제목: 제목', 다음 줄부터 본문.`;
-let startedAt=Date.now(),maxChars=500,firstToken=false;
+let startedAt=Date.now(),maxChars=500,firstToken=false,stage="모델 요청 시작 중";
 $("generationPhase").textContent="짧은 입력으로 첫 화 생성 중";
 $("generationBar").parentElement.classList.add("waiting");
 $("generationStats").textContent="첫 토큰 대기 중 · 경과 0초";
 const waitTimer=setInterval(()=>{
  if(!firstToken){
   const elapsed=(Date.now()-startedAt)/1000;
-  $("generationPhase").textContent="첫 토큰 대기 중";
-  $("generationStats").textContent="입력 "+prompt.length.toLocaleString("ko-KR")+"자 · 경과 "+formatTime(elapsed)+" · 본문 출력 전";
+  $("generationPhase").textContent=stage;
+  $("generationStats").textContent="입력 "+prompt.length.toLocaleString("ko-KR")+"자 · "+stage+" · 경과 "+formatTime(elapsed)+" · 본문 출력 전";
  }
 },1000);
 let textOut;
@@ -77,7 +77,7 @@ try{
  textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],256,(part,all)=>{
   if(!firstToken){firstToken=true;$("generationBar").parentElement.classList.remove("waiting")}
   updateGeneration(all,maxChars,startedAt,"본문 생성 중")
- });
+ },phase=>{stage=phase;$("generationPhase").textContent=phase});
 }finally{clearInterval(waitTimer);$("generationBar").parentElement.classList.remove("waiting")}
 $("generationBar").style.width="100%";$("generationStats").textContent=textOut.length.toLocaleString("ko-KR")+"자 생성 완료 · "+formatTime((Date.now()-startedAt)/1000)+" 소요";$("generationPhase").textContent="본문 저장 중";
 let titleMatch=textOut.match(/^제목\s*:\s*(.+)$/m),title=titleMatch?titleMatch[1].trim():`${nextNo}화`;let body=textOut.replace(/^제목\s*:\s*.+\n?/m,"").trim();
