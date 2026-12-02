@@ -49,9 +49,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
   <div class="row"><button id="newProject">＋ 새 소설 만들기</button><button class="secondary fit" id="importBtn">가져오기</button><button class="secondary fit" id="exportAllBtn">전체 백업</button></div>
   <input id="importFile" type="file" accept="application/json" hidden>
   <div id="projectList"></div>
-  <div class="card"><h3>AI 엔진</h3><p class="muted">첫 실행 때 약 1GB 모델과 WASM 엔진을 다운로드합니다. 이후 생성은 GPU 없이 기기 CPU에서 처리됩니다.</p>
+  <div class="card"><h3>AI 엔진</h3><p class="muted">첫 실행 때 약 2.1GB 모델과 WASM 엔진을 다운로드합니다. 이후 생성은 GPU 없이 기기 CPU에서 처리됩니다.</p>
     <div class="field"><label>로컬 모델</label><select id="modelSelect">
-      <option value="qwen25-15b-q4km" selected>Qwen 2.5 1.5B Q4_K_M · 약 1GB · 권장</option>
+      <option value="qwen25-3b-q4km" selected>Qwen 2.5 3B Q4_K_M · 약 2.1GB · 한국어 집필용</option>
     </select></div>
     <div class="row"><button id="loadModel">모델 불러오기</button><button class="secondary" id="unloadModel">메모리에서 해제</button></div>
     <div class="row"><button class="secondary" id="testModel">짧은 응답 테스트</button><button class="secondary" id="testLongModel">긴 입력 스트리밍 테스트</button><button class="secondary" id="testLongPlain">200자 문맥 테스트</button></div>
@@ -114,5 +114,5 @@ document.addEventListener("click",function(e){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b===button));
 },true);
 </script>
-<script type="module" src="app.js?build=20261202ze"></script>
+<script type="module" src="app.js?build=20261202zf"></script>
 </body></html>
