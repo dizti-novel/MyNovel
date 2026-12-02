@@ -50,32 +50,31 @@ busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextC
 try{
 let base=projectContext(p),history=recentContext(p);let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
 const clip=(value,max)=>String(value||"").trim().slice(0,max);
-const parts=[["작품",clip(p.title,100)],["기본 상황",clip(p.premise,500)],["세계관",clip(p.world,700)],["장르와 분위기",clip(p.genre,160)],["문체와 시점",clip(p.style,300)],["집필 지침",clip(p.rules,400)]].filter(([,v])=>v).map(([k,v])=>k+": "+v);
-const chars=p.characters.slice(0,5).map(c=>[clip(c.name,60),clip(c.appearance,180),clip(c.personality,180),clip(c.voice,180)].filter(Boolean).join(" / ")).filter(Boolean);
-const rels=p.relations.slice(0,5).map(r=>clip((r.a||"")+" ↔ "+(r.b||"")+": "+(r.detail||""),260)).filter(Boolean);
-if(chars.length)parts.push("주요 인물:\n"+chars.map(x=>"- "+x).join("\n"));
-if(rels.length)parts.push("인물 관계:\n"+rels.map(x=>"- "+x).join("\n"));
-const compactBase=parts.join("\n");
-const shortHistory=history?clip(history,900):"";
-let prompt=`한국어 소설의 실제 본문을 작성한다. 설정과 인물 성격을 지키고, 요약하지 말고 장면과 대화를 쓴다. 성적 상황은 등장인물이 모두 성인일 때만 다룬다.
+const parts=[["작품",clip(p.title,60)],["기본 상황",clip(p.premise,220)],["세계관",clip(p.world,260)],["장르",clip(p.genre,70)],["문체",clip(p.style,100)],["집필 지침",clip(p.rules,140)]].filter(([,v])=>v).map(([k,v])=>k+": "+v);
+const chars=p.characters.slice(0,2).map(c=>[clip(c.name,40),clip(c.appearance,90),clip(c.personality,90),clip(c.voice,70)].filter(Boolean).join(" / ")).filter(Boolean);
+const rels=p.relations.slice(0,2).map(r=>clip((r.a||"")+" ↔ "+(r.b||"")+": "+(r.detail||""),140)).filter(Boolean);
+if(chars.length)parts.push("인물: "+chars.join(" | "));
+if(rels.length)parts.push("관계: "+rels.join(" | "));
+const compactBase=parts.join("\n").slice(0,1050);
+let prompt=`한국어 소설 본문을 작성한다. 설정을 지키고 요약하지 말고 장면과 대화를 쓴다. 성적 상황은 등장인물이 모두 성인일 때만 다룬다.
 ${compactBase}
-${shortHistory?"이전 이야기:\n"+shortHistory:"첫 화다. 자연스러운 도입 장면부터 시작한다."}
-전개: ${clip(choice,240)||"별도 지정 없음"}
-${nextNo}화. 약 500~800자 분량의 짧은 초고를 작성한다. 첫 줄은 '제목: 제목', 다음 줄부터 본문이다.`;
-let startedAt=Date.now(),maxChars=Math.round(p.length*1.25),firstToken=false;
-$("generationPhase").textContent="모델이 문맥을 읽는 중";
+${nextNo}화. ${replaceIndex===null?"첫 화의 도입 장면부터 시작한다.":"이전 화의 흐름을 이어간다."}
+전개: ${clip(choice,120)||"자연스럽게 사건을 진행한다"}
+약 300~500자의 짧은 초고. 첫 줄은 '제목: 제목', 다음 줄부터 본문.`;
+let startedAt=Date.now(),maxChars=500,firstToken=false;
+$("generationPhase").textContent="짧은 입력으로 첫 화 생성 중";
 $("generationBar").parentElement.classList.add("waiting");
 $("generationStats").textContent="첫 토큰 대기 중 · 경과 0초";
 const waitTimer=setInterval(()=>{
  if(!firstToken){
   const elapsed=(Date.now()-startedAt)/1000;
-  $("generationPhase").textContent="모델이 문맥을 읽는 중";
-  $("generationStats").textContent="첫 토큰 대기 중 · 경과 "+formatTime(elapsed)+" · 아직 본문 출력 전";
+  $("generationPhase").textContent="첫 토큰 대기 중";
+  $("generationStats").textContent="입력 "+prompt.length.toLocaleString("ko-KR")+"자 · 경과 "+formatTime(elapsed)+" · 본문 출력 전";
  }
 },1000);
 let textOut;
 try{
- textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],512,(part,all)=>{
+ textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],256,(part,all)=>{
   if(!firstToken){firstToken=true;$("generationBar").parentElement.classList.remove("waiting")}
   updateGeneration(all,maxChars,startedAt,"본문 생성 중")
  });
