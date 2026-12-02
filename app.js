@@ -1,4 +1,5 @@
-import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm";
+import { Wllama } from "https://esm.sh/@wllama/wllama@3.7.0";
+import WasmFromCDN from "https://esm.sh/@wllama/wllama@3.7.0/esm/wasm-from-cdn.js";
 
 const $ = id => document.getElementById(id);
 const DBKEY = "mynovel.projects.v1";
@@ -44,7 +45,7 @@ $("chapters").querySelectorAll("[data-rewrite]").forEach(b=>b.onclick=()=>{let n
 $("chapters").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(p.chapters[Number(b.dataset.copy)].text);alert("복사했어요.")});
 let last=p.chapters[p.chapters.length-1];$("nextChoices").classList.toggle("hidden",!last||!last.choices?.length);if(last?.choices?.length)renderChoices(last.choices)}
 function renderChoices(choices){$("choiceList").innerHTML=choices.map((c,i)=>`<button class="choice" data-choice="${i}">${String.fromCharCode(65+i)}. ${esc(c)}</button>`).join("");$("choiceList").querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>generateChapter(choices[Number(b.dataset.choice)]))}
-async function ask(messages,maxTokens=1200){if(!engine)throw Error("먼저 서재 화면에서 로컬 모델을 불러와 주세요.");let result=await engine.chat.completions.create({messages,temperature:0.85,top_p:0.92,max_tokens:maxTokens});return result.choices?.[0]?.message?.content?.trim()||""}
+async function ask(messages,maxTokens=1200){if(!engine)throw Error("먼저 서재 화면에서 로컬 모델을 불러와 주세요.");let result=await engine.createChatCompletion({messages,temperature:0.85,top_p:0.92,top_k:40,max_tokens:maxTokens});return result.choices?.[0]?.message?.content?.trim()||""}
 async function generateChapter(choice="",replaceIndex=null){if(busy)return;let p=current();if(!p)return;if(!engine){alert("먼저 서재 화면에서 로컬 AI 모델을 불러와 주세요.");view("library");return}
 busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextChoices").classList.add("hidden");setStatus("AI가 이야기를 작성하고 있어요. 기기 발열과 배터리 소모에 유의하세요.");
 try{
@@ -69,8 +70,8 @@ $("exportProject").onclick=()=>{let p=current();if(p)download(p,`${(p.title||"no
 $("exportAllBtn").onclick=()=>download({format:"mynovel-backup-v1",projects},`mynovel-backup-${new Date().toISOString().slice(0,10)}.json`);
 $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());let arr=Array.isArray(d.projects)?d.projects:[d];arr.forEach(p=>{if(p&&p.id&&Array.isArray(p.chapters)){p.id=uid();projects.push(p)}});persist();alert("가져오기를 완료했어요.")}catch{alert("올바른 MY NOVEL 백업 파일이 아닙니다.")}e.target.value=""};
-$("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");let id=$("modelSelect").value;$("modelStatus").textContent="WebGPU 확인 및 모델 준비 중…";$("loadModel").disabled=true;try{if(!("gpu" in navigator))throw Error("이 브라우저에서 WebGPU를 지원하지 않습니다. Chrome 최신 버전에서 다시 확인해 주세요.");engine=await CreateMLCEngine(id,{initProgressCallback:p=>{$("modelStatus").textContent=p.text||"모델 다운로드 중…";$("progressBar").style.width=Math.round((p.progress||0)*100)+"%";}});$("modelStatus").textContent="모델 준비 완료. 이제 집필실에서 생성할 수 있어요."; $("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%"}catch(e){engine=null;$("modelStatus").textContent="모델을 불러오지 못했습니다: "+e.message;$("modelStatus").className="status bad"}finally{$("loadModel").disabled=false}};
-$("unloadModel").onclick=async()=>{if(engine){try{await engine.unload()}catch{}engine=null}$("modelBadge").textContent="AI 미연결";$("modelStatus").textContent="모델을 메모리에서 해제했어요.";$("progressBar").style.width="0%"};
+$("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");$("modelStatus").textContent="WASM 엔진을 준비하고 모델을 다운로드합니다. 첫 실행은 시간이 걸릴 수 있어요."; $("modelStatus").className="status";$("loadModel").disabled=true;try{engine=new Wllama(WasmFromCDN,{allowOffline:true,parallelDownloads:3});await engine.loadModelFromHF({repo:"tensorblock/Qwen2.5-1.5B-Instruct-GGUF",file:"Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"},{n_gpu_layers:0,n_ctx:4096,n_parallel:1,n_batch:256,progressCallback:p=>{let pct=p.total?Math.round(p.loaded/p.total*100):0;$("modelStatus").textContent="모델 다운로드 중… "+pct+"%";$("progressBar").style.width=pct+"%";}});$("modelStatus").textContent="모델 준비 완료. CPU 기반 로컬 AI를 사용할 수 있어요."; $("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%"}catch(e){if(engine){try{await engine.exit()}catch{}engine=null}$("modelStatus").textContent="모델을 불러오지 못했습니다: "+(e?.message||e);$("modelStatus").className="status bad"}finally{$("loadModel").disabled=false}};
+$("unloadModel").onclick=async()=>{if(engine){try{await engine.exit()}catch{}engine=null}$("modelBadge").textContent="AI 미연결";$("modelStatus").textContent="모델을 메모리에서 해제했어요.";$("progressBar").style.width="0%"};
 $("modelSelect").onchange=()=>{if(engine)alert("모델을 바꾸려면 먼저 '메모리에서 해제'를 누르세요.")};
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
 $("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else alert("Chrome 메뉴(⋮)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.")};
