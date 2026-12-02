@@ -74,10 +74,14 @@ const waitTimer=setInterval(()=>{
 },1000);
 let textOut;
 try{
- textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],256,(part,all)=>{
-  if(!firstToken){firstToken=true;$("generationBar").parentElement.classList.remove("waiting")}
-  updateGeneration(all,maxChars,startedAt,"본문 생성 중")
- },phase=>{stage=phase;$("generationPhase").textContent=phase});
+ stage="긴 입력 본문 생성 중 · 일반 생성 방식";
+ $("generationPhase").textContent=stage;
+ const result=await engine.createChatCompletion({
+  messages:[{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],
+  temperature:0.85,top_p:0.92,top_k:40,max_tokens:256,stream:false
+ });
+ textOut=(result?.choices?.[0]?.message?.content||"").trim();
+ if(textOut){firstToken=true;updateGeneration(textOut,maxChars,startedAt,"본문 생성 완료")}
 }finally{clearInterval(waitTimer);$("generationBar").parentElement.classList.remove("waiting")}
 $("generationBar").style.width="100%";$("generationStats").textContent=textOut.length.toLocaleString("ko-KR")+"자 생성 완료 · "+formatTime((Date.now()-startedAt)/1000)+" 소요";$("generationPhase").textContent="본문 저장 중";
 let titleMatch=textOut.match(/^제목\s*:\s*(.+)$/m),title=titleMatch?titleMatch[1].trim():`${nextNo}화`;let body=textOut.replace(/^제목\s*:\s*.+\n?/m,"").trim();
