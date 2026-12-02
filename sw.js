@@ -1,4 +1,4 @@
-const CACHE = "mynovel-shell-v13";
+const CACHE = "mynovel-shell-v14";
 
 const FILES = [
   "./",
