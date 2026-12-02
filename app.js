@@ -126,6 +126,28 @@ $("testModel").onclick=async()=>{
   $("startStory").disabled=false;$("submitCustom").disabled=false;$("unloadModel").disabled=false;
  }
 };
+
+$("testLongModel").onclick=async()=>{
+ if(!engine){$("modelStatus").textContent="먼저 모델을 불러와 주세요.";return}
+ if(busy){$("modelStatus").textContent="다른 AI 작업이 진행 중입니다.";return}
+ const btn=$("testLongModel");btn.disabled=true;busy=true;
+ $("startStory").disabled=true;$("submitCustom").disabled=true;$("unloadModel").disabled=true;
+ const started=Date.now();let first=false,output="";
+ const longInput=("한국어 소설의 설정과 문맥을 정확히 읽고, 핵심 사건과 인물의 행동을 이해한 뒤 간결하게 응답한다. ").repeat(12)+"마지막 지시: 다른 설명 없이 테스트 성공이라고 출력해.";
+ $("modelStatus").className="status";
+ $("modelStatus").textContent="긴 입력 테스트 시작 · 입력 "+longInput.length+"자 · 첫 토큰 대기 중";
+ const timer=setInterval(()=>{if(!first)$("modelStatus").textContent="긴 입력 테스트 · "+longInput.length+"자 입력 · 경과 "+formatTime((Date.now()-started)/1000)+" · 첫 토큰 대기";},1000);
+ try{
+  output=await ask([{role:"system",content:"간결하게 답한다."},{role:"user",content:longInput}],48,(part,all)=>{
+   if(!first){first=true;clearInterval(timer)}
+   $("modelStatus").textContent="긴 입력 응답 수신 중 · "+all.length+"자 · "+formatTime((Date.now()-started)/1000);
+  });
+  $("modelStatus").className="status good";
+  $("modelStatus").textContent=output?"긴 입력 테스트 성공 · "+output+" · "+formatTime((Date.now()-started)/1000):"긴 입력 요청은 끝났지만 응답이 비어 있습니다.";
+ }catch(e){$("modelStatus").className="status bad";$("modelStatus").textContent="긴 입력 테스트 오류: "+(e?.message||e)}
+ finally{clearInterval(timer);busy=false;btn.disabled=false;$("startStory").disabled=false;$("submitCustom").disabled=false;$("unloadModel").disabled=false}
+};
+
 $("modelSelect").onchange=()=>{if(engine)alert("모델을 바꾸려면 먼저 '메모리에서 해제'를 누르세요.")};
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
 $("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else alert("Chrome 메뉴(⋮)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.")};
