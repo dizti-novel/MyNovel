@@ -151,7 +151,47 @@ $("exportProject").onclick=()=>{let p=current();if(p)download(p,`${(p.title||"no
 $("exportAllBtn").onclick=()=>download({format:"mynovel-backup-v1",projects},`mynovel-backup-${new Date().toISOString().slice(0,10)}.json`);
 $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());let arr=Array.isArray(d.projects)?d.projects:[d];arr.forEach(p=>{if(p&&p.id&&Array.isArray(p.chapters)){p.id=uid();projects.push(p)}});persist();alert("가져오기를 완료했어요.")}catch{alert("올바른 MY NOVEL 백업 파일이 아닙니다.")}e.target.value=""};
-$("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");$("modelStatus").textContent="WASM 엔진을 준비하고 모델을 다운로드합니다. 첫 실행은 시간이 걸릴 수 있어요.";$("modelStatus").className="status";$("loadModel").disabled=true;try{const {Wllama}=await import("https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/index.js");const WASM_PATHS={default:"https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/wasm/wllama.wasm"};engine=new Wllama(WASM_PATHS,{allowOffline:true,parallelDownloads:3});await engine.loadModelFromHF({repo:"Qwen/Qwen2.5-3B-Instruct-GGUF",file:"qwen2.5-3b-instruct-q4_k_m.gguf"},{n_gpu_layers:0,n_ctx:4096,n_parallel:1,n_batch:128,progressCallback:p=>{let pct=p.total?Math.round(p.loaded/p.total*100):0;$("modelStatus").textContent="모델 다운로드 중… "+pct+"%";$("progressBar").style.width=pct+"%";}});$("modelStatus").textContent="모델 준비 완료. CPU 기반 로컬 AI를 사용할 수 있어요.";$("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%"}catch(e){if(engine){try{await engine.exit()}catch{}engine=null}$("modelStatus").textContent="모델을 불러오지 못했습니다: "+(e?.message||e);$("modelStatus").className="status bad"}finally{$("loadModel").disabled=false}};
+$("loadModel").onclick=async()=>{
+ if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");
+ const btn=$("loadModel");let stage="엔진 모듈 가져오기";
+ $("modelStatus").textContent="1/3 · Wllama 엔진 파일을 불러오는 중…";
+ $("modelStatus").className="status";$("progressBar").style.width="0%";btn.disabled=true;
+ try{
+  const {Wllama}=await import("https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/index.js");
+  stage="WASM 엔진 초기화";
+  $("modelStatus").textContent="2/3 · WASM 엔진 초기화 중…";
+  const WASM_PATHS={default:"https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/wasm/wllama.wasm"};
+  engine=new Wllama(WASM_PATHS,{allowOffline:true,parallelDownloads:3});
+  stage="Hugging Face 모델 다운로드 및 로딩";
+  $("modelStatus").textContent="3/3 · Hugging Face 모델 다운로드/로딩 중…";
+  await engine.loadModelFromHF(
+   {repo:"Qwen/Qwen2.5-3B-Instruct-GGUF",file:"qwen2.5-3b-instruct-q4_k_m.gguf"},
+   {n_gpu_layers:0,n_ctx:4096,n_parallel:1,n_batch:128,
+    progressCallback:p=>{
+     const pct=p.total?Math.round(p.loaded/p.total*100):0;
+     $("modelStatus").textContent="3/3 · 모델 다운로드 중… "+pct+"% ("+(p.loaded||0)+" / "+(p.total||0)+" bytes)";
+     $("progressBar").style.width=pct+"%";
+    }
+   }
+  );
+  $("modelStatus").textContent="모델 준비 완료. CPU 기반 로컬 AI를 사용할 수 있어요.";
+  $("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%";
+ }catch(e){
+  const details=[
+   "실패 단계: "+stage,
+   "오류 종류: "+(e?.name||"Error"),
+   "오류 내용: "+(e?.message||String(e)),
+   "브라우저 온라인: "+(navigator.onLine?"예":"아니오"),
+   "격리 상태: "+(window.crossOriginIsolated?"활성":"비활성"),
+   "페이지 주소: "+location.origin,
+   e?.stack?"진단 정보: "+String(e.stack).slice(0,900):""
+  ].filter(Boolean).join("\n");
+  if(engine){try{await engine.exit()}catch{}engine=null}
+  $("modelStatus").textContent="모델 로딩 실패\n"+details;
+  $("modelStatus").className="status bad";
+  console.error("MY NOVEL model load diagnostic",e,{stage,crossOriginIsolated:window.crossOriginIsolated,origin:location.origin});
+ }finally{btn.disabled=false}
+};
 $("unloadModel").onclick=async()=>{if(engine){try{await engine.exit()}catch{}engine=null}$("modelBadge").textContent="AI 미연결";$("modelStatus").textContent="모델을 메모리에서 해제했어요.";$("progressBar").style.width="0%"};
 $("testModel").onclick=async()=>{
  if(!engine){$("modelStatus").textContent="먼저 모델을 불러와 주세요.";return}
