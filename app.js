@@ -89,6 +89,28 @@ $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());let arr=Array.isArray(d.projects)?d.projects:[d];arr.forEach(p=>{if(p&&p.id&&Array.isArray(p.chapters)){p.id=uid();projects.push(p)}});persist();alert("가져오기를 완료했어요.")}catch{alert("올바른 MY NOVEL 백업 파일이 아닙니다.")}e.target.value=""};
 $("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");$("modelStatus").textContent="WASM 엔진을 준비하고 모델을 다운로드합니다. 첫 실행은 시간이 걸릴 수 있어요.";$("modelStatus").className="status";$("loadModel").disabled=true;try{const {Wllama}=await import("https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/index.js");const WASM_PATHS={default:"https://cdn.jsdelivr.net/npm/@wllama/wllama@3.7.0/esm/wasm/wllama.wasm"};engine=new Wllama(WASM_PATHS,{allowOffline:true,parallelDownloads:3});await engine.loadModelFromHF({repo:"Qwen/Qwen2.5-1.5B-Instruct-GGUF",file:"qwen2.5-1.5b-instruct-q4_k_m.gguf"},{n_gpu_layers:0,n_ctx:4096,n_parallel:1,n_batch:256,progressCallback:p=>{let pct=p.total?Math.round(p.loaded/p.total*100):0;$("modelStatus").textContent="모델 다운로드 중… "+pct+"%";$("progressBar").style.width=pct+"%";}});$("modelStatus").textContent="모델 준비 완료. CPU 기반 로컬 AI를 사용할 수 있어요.";$("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%"}catch(e){if(engine){try{await engine.exit()}catch{}engine=null}$("modelStatus").textContent="모델을 불러오지 못했습니다: "+(e?.message||e);$("modelStatus").className="status bad"}finally{$("loadModel").disabled=false}};
 $("unloadModel").onclick=async()=>{if(engine){try{await engine.exit()}catch{}engine=null}$("modelBadge").textContent="AI 미연결";$("modelStatus").textContent="모델을 메모리에서 해제했어요.";$("progressBar").style.width="0%"};
+$("testModel").onclick=async()=>{
+ if(!engine){$("modelStatus").textContent="먼저 모델을 불러와 주세요.";return}
+ if(busy){$("modelStatus").textContent="집필 작업이 진행 중입니다. 작업을 마친 뒤 테스트해 주세요.";return}
+ const btn=$("testModel");btn.disabled=true;
+ let started=Date.now(),first=false,output="";
+ $("modelStatus").className="status";
+ $("modelStatus").textContent="짧은 응답 테스트 시작 · 첫 토큰 대기 중";
+ const timer=setInterval(()=>{
+  if(!first)$("modelStatus").textContent="짧은 응답 테스트 · 첫 토큰 대기 "+formatTime((Date.now()-started)/1000);
+ },1000);
+ try{
+  output=await ask([{role:"system",content:"간결하게 답한다."},{role:"user",content:"다음 문장만 출력해: 테스트 성공"}],48,(part,all)=>{
+   if(!first){first=true;clearInterval(timer)}
+   $("modelStatus").textContent="응답 수신 중 · "+all.length+"자\n"+all;
+  });
+  $("modelStatus").className="status good";
+  $("modelStatus").textContent=output?"짧은 응답 테스트 성공 · "+output:"응답은 완료됐지만 내용이 비어 있습니다.";
+ }catch(e){
+  $("modelStatus").className="status bad";
+  $("modelStatus").textContent="짧은 응답 테스트 오류: "+(e?.message||e);
+ }finally{clearInterval(timer);btn.disabled=false}
+};
 $("modelSelect").onchange=()=>{if(engine)alert("모델을 바꾸려면 먼저 '메모리에서 해제'를 누르세요.")};
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
 $("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else alert("Chrome 메뉴(⋮)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.")};
