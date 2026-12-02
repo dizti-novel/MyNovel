@@ -44,7 +44,7 @@ $("chapters").querySelectorAll("[data-rewrite]").forEach(b=>b.onclick=()=>{let n
 $("chapters").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(p.chapters[Number(b.dataset.copy)].text);alert("복사했어요.")});
 let last=p.chapters[p.chapters.length-1];$("nextChoices").classList.toggle("hidden",!last||!last.choices?.length);if(last?.choices?.length)renderChoices(last.choices)}
 function renderChoices(choices){$("choiceList").innerHTML=choices.map((c,i)=>`<button class="choice" data-choice="${i}">${String.fromCharCode(65+i)}. ${esc(c)}</button>`).join("");$("choiceList").querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>generateChapter(choices[Number(b.dataset.choice)]))}
-async function ask(messages,maxTokens=1200,onChunk=null,onPhase=null){if(!engine)throw Error("먼저 서재 화면에서 로컬 모델을 불러와 주세요.");let output="";if(onPhase)onPhase("모델 추론 중 · 첫 토큰 대기");await engine.createChatCompletion({messages,temperature:0.85,top_p:0.92,top_k:40,max_tokens:maxTokens,stream:true,onData:chunk=>{let part=chunk.choices?.[0]?.delta?.content||"";if(part){output+=part;if(onChunk)onChunk(part,output)}}});return output.trim()}
+async function ask(messages,maxTokens=1200,onChunk=null,onPhase=null){if(!engine)throw Error("먼저 서재 화면에서 로컬 모델을 불러와 주세요.");let output="";if(onPhase)onPhase("모델 추론 중 · 첫 토큰 대기");await engine.createChatCompletion({messages,temperature:0.85,top_p:0.92,top_k:40,max_tokens:maxTokens,stream:true,return_progress:true,onData:chunk=>{if(chunk.prompt_progress){const pg=chunk.prompt_progress;if(onPhase)onPhase("문맥 처리 중 · "+(pg.processed||0)+"/"+(pg.total||0)+" 토큰");return}let part=chunk.choices?.[0]?.delta?.content||"";if(part){output+=part;if(onChunk)onChunk(part,output)}}});return output.trim()}
 async function generateChapter(choice="",replaceIndex=null){if(busy)return;let p=current();if(!p)return;if(!engine){alert("먼저 서재 화면에서 로컬 AI 모델을 불러와 주세요.");view("library");return}
 busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextChoices").classList.add("hidden");$("generationBar").style.width="0%";$("generationPreview").textContent="";$("generationStats").textContent="생성 속도를 측정하고 있어요…";$("generationPhase").textContent="준비 중";setStatus("AI가 이야기를 작성하고 있어요. 생성 중에는 본문이 아래에 실시간으로 표시됩니다.");
 try{
@@ -115,7 +115,7 @@ $("testModel").onclick=async()=>{
   output=await ask([{role:"system",content:"간결하게 답한다."},{role:"user",content:"다음 문장만 출력해: 테스트 성공"}],48,(part,all)=>{
    if(!first){first=true;clearInterval(timer)}
    $("modelStatus").textContent="응답 수신 중 · "+all.length+"자\n"+all;
-  });
+  },phase=>{$("modelStatus").textContent=phase+" · "+formatTime((Date.now()-started)/1000)});
   $("modelStatus").className="status good";
   $("modelStatus").textContent=output?"짧은 응답 테스트 성공 · "+output:"응답은 완료됐지만 내용이 비어 있습니다.";
  }catch(e){
