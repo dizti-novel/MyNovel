@@ -49,8 +49,19 @@ async function generateChapter(choice="",replaceIndex=null){if(busy)return;let p
 busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextChoices").classList.add("hidden");$("generationBar").style.width="0%";$("generationPreview").textContent="";$("generationStats").textContent="생성 속도를 측정하고 있어요…";$("generationPhase").textContent="준비 중";setStatus("AI가 이야기를 작성하고 있어요. 생성 중에는 본문이 아래에 실시간으로 표시됩니다.");
 try{
 let base=projectContext(p),history=recentContext(p);let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
-const compactBase=base.split("\n").filter(line=>line.trim()&&!line.trim().endsWith(":")).join("\n");
-let prompt=`한국어 소설을 쓴다. 아래 설정을 지키고 인물의 성격과 관계를 일관되게 유지한다. 요약하지 말고 장면과 대화가 있는 실제 본문을 쓴다. 성적 상황은 등장인물이 모두 성인일 때만 다룬다.\n\n${compactBase}\n\n${history?"이전 이야기:\n"+history:"첫 화다. 설정에 맞는 자연스러운 도입부부터 시작한다."}\n\n전개: ${choice||"별도 지정 없음"}\n${nextNo}화. 약 ${Math.min(p.length,1200)}자. 첫 줄은 '제목: 제목'으로 시작하고 다음 줄부터 본문을 쓴다.`;
+const clip=(value,max)=>String(value||"").trim().slice(0,max);
+const parts=[["작품",clip(p.title,100)],["기본 상황",clip(p.premise,500)],["세계관",clip(p.world,700)],["장르와 분위기",clip(p.genre,160)],["문체와 시점",clip(p.style,300)],["집필 지침",clip(p.rules,400)]].filter(([,v])=>v).map(([k,v])=>k+": "+v);
+const chars=p.characters.slice(0,5).map(c=>[clip(c.name,60),clip(c.appearance,180),clip(c.personality,180),clip(c.voice,180)].filter(Boolean).join(" / ")).filter(Boolean);
+const rels=p.relations.slice(0,5).map(r=>clip((r.a||"")+" ↔ "+(r.b||"")+": "+(r.detail||""),260)).filter(Boolean);
+if(chars.length)parts.push("주요 인물:\n"+chars.map(x=>"- "+x).join("\n"));
+if(rels.length)parts.push("인물 관계:\n"+rels.map(x=>"- "+x).join("\n"));
+const compactBase=parts.join("\n");
+const shortHistory=history?clip(history,900):"";
+let prompt=`한국어 소설의 실제 본문을 작성한다. 설정과 인물 성격을 지키고, 요약하지 말고 장면과 대화를 쓴다. 성적 상황은 등장인물이 모두 성인일 때만 다룬다.
+${compactBase}
+${shortHistory?"이전 이야기:\n"+shortHistory:"첫 화다. 자연스러운 도입 장면부터 시작한다."}
+전개: ${clip(choice,240)||"별도 지정 없음"}
+${nextNo}화. 약 500~800자 분량의 짧은 초고를 작성한다. 첫 줄은 '제목: 제목', 다음 줄부터 본문이다.`;
 let startedAt=Date.now(),maxChars=Math.round(p.length*1.25),firstToken=false;
 $("generationPhase").textContent="모델이 문맥을 읽는 중";
 $("generationBar").parentElement.classList.add("waiting");
@@ -64,7 +75,7 @@ const waitTimer=setInterval(()=>{
 },1000);
 let textOut;
 try{
- textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],Math.min(1500,Math.max(700,Math.round(Math.min(p.length,1200)*1.25))),(part,all)=>{
+ textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],512,(part,all)=>{
   if(!firstToken){firstToken=true;$("generationBar").parentElement.classList.remove("waiting")}
   updateGeneration(all,maxChars,startedAt,"본문 생성 중")
  });
