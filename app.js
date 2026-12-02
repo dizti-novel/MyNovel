@@ -1,0 +1,78 @@
+import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm";
+
+const $ = id => document.getElementById(id);
+const DBKEY = "mynovel.projects.v1";
+let projects = [], currentId = null, engine = null, busy = false, deferredInstall = null;
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open("MY_NOVEL_DB",1);req.onupgradeneeded=()=>req.result.createObjectStore("data");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function loadProjects(){try{const db=await openDB();const value=await new Promise((resolve,reject)=>{const tx=db.transaction("data","readonly"),req=tx.objectStore("data").get(DBKEY);req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)});db.close();return value}catch{try{return JSON.parse(localStorage.getItem(DBKEY)||"[]")}catch{return []}}}
+async function persist(){try{const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction("data","readwrite");tx.objectStore("data").put(projects,DBKEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){console.warn("IndexedDB save failed",e);try{localStorage.setItem(DBKEY,JSON.stringify(projects))}catch{alert("저장 공간이 부족합니다. 작품을 JSON으로 백업해 주세요.")}}renderProjects()}
+function current(){return projects.find(p=>p.id===currentId)}
+function uid(){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()}
+function blankProject(){return {id:uid(),title:"새 소설",premise:"",world:"",genre:"",style:"",rules:"",length:1800,choiceCount:4,characters:[],relations:[],chapters:[],branches:[],created:Date.now(),updated:Date.now()}}
+function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function view(name){document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));$("view-"+name).classList.remove("hidden");document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name)); if(name==="library")renderProjects();if(name==="branches")renderBranches()}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.view==="setup"&&!current())newProject();else if(b.dataset.view==="write"&&!current())alert("서재에서 작품을 먼저 선택하거나 새 작품을 만들어 주세요.");else view(b.dataset.view)});
+function renderProjects(){let host=$("projectList");if(!projects.length){host.innerHTML='<div class="empty">아직 작품이 없습니다.<br>새 소설을 만들어 시작해 보세요.</div>';return}
+host.innerHTML=projects.slice().sort((a,b)=>b.updated-a.updated).map(p=>`<div class="card project"><div><strong>${esc(p.title||"제목 없음")}</strong><small>${p.chapters.length}화 · ${new Date(p.updated).toLocaleDateString("ko-KR")}</small></div><div class="row" style="flex:0 0 auto"><button data-open="${p.id}">열기</button><button class="secondary" data-setup="${p.id}">설정</button><button class="danger" data-delete="${p.id}">삭제</button></div></div>`).join("");
+host.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openProject(b.dataset.open));
+host.querySelectorAll("[data-setup]").forEach(b=>b.onclick=()=>{currentId=b.dataset.setup;fillSetup();view("setup")});
+host.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{if(confirm("이 작품을 삭제할까요? 백업하지 않았다면 복구할 수 없습니다.")){projects=projects.filter(p=>p.id!==b.dataset.delete);persist()}});
+}
+function newProject(){let p=blankProject();projects.push(p);currentId=p.id;persist();fillSetup();view("setup")}
+$("newProject").onclick=newProject;
+function openProject(id){currentId=id;renderWriting();view("write")}
+function fillSetup(){let p=current();if(!p)return;$("setupTitle").textContent=p.title||"새 소설";$("pTitle").value=p.title;$("pPremise").value=p.premise;$("pWorld").value=p.world;$("pGenre").value=p.genre;$("pStyle").value=p.style;$("pRules").value=p.rules;$("pLength").value=p.length;$("pChoiceCount").value=String(p.choiceCount);renderCharacters();renderRelations()}
+function saveSetup(){let p=current();if(!p)return;p.title=$("pTitle").value.trim()||"제목 없음";p.premise=$("pPremise").value;p.world=$("pWorld").value;p.genre=$("pGenre").value;p.style=$("pStyle").value;p.rules=$("pRules").value;p.length=Math.max(300,Math.min(10000,Number($("pLength").value)||1800));p.choiceCount=Number($("pChoiceCount").value);p.updated=Date.now();persist();$("setupTitle").textContent=p.title;$("writeProjectName").textContent=p.title;return p}
+$("saveSetup").onclick=()=>{saveSetup();alert("작품 설정을 저장했어요.")};
+$("backLibrary").onclick=()=>{saveSetup();view("library")};
+$("writeBack").onclick=()=>view("library");$("branchBack").onclick=()=>view("library");
+$("editSettings").onclick=()=>{fillSetup();view("setup")};
+$("writeBack").onclick=()=>view("library");
+function renderCharacters(){let p=current();$("characters").innerHTML=p.characters.map((c,i)=>`<div class="card"><div class="row"><strong>${esc(c.name||"이름 없는 인물")}</strong><button class="danger fit" data-del-char="${i}">삭제</button></div><div class="field"><label>이름</label><input data-char="${i}" data-key="name" value="${esc(c.name)}"></div><div class="field"><label>외형 / 나이 / 성별</label><textarea data-char="${i}" data-key="appearance">${esc(c.appearance)}</textarea></div><div class="field"><label>성격 / 가치관</label><textarea data-char="${i}" data-key="personality">${esc(c.personality)}</textarea></div><div class="field"><label>말투 / 배경 / 비밀</label><textarea data-char="${i}" data-key="voice">${esc(c.voice)}</textarea></div></div>`).join("")||'<p class="muted">등록된 캐릭터가 없습니다.</p>';
+$("characters").querySelectorAll("[data-char]").forEach(el=>el.onchange=()=>{p.characters[Number(el.dataset.char)][el.dataset.key]=el.value;persist()});
+$("characters").querySelectorAll("[data-del-char]").forEach(b=>b.onclick=()=>{p.characters.splice(Number(b.dataset.delChar),1);persist();renderCharacters()})}
+$("addCharacter").onclick=()=>{let p=current();p.characters.push({name:"",appearance:"",personality:"",voice:""});persist();renderCharacters()};
+function renderRelations(){let p=current();$("relations").innerHTML=p.relations.map((r,i)=>`<div class="card"><div class="row"><input data-rel="${i}" data-key="a" placeholder="인물 A" value="${esc(r.a)}"><input data-rel="${i}" data-key="b" placeholder="인물 B" value="${esc(r.b)}"><button class="danger fit" data-del-rel="${i}">삭제</button></div><div class="field"><label>관계와 감정의 비대칭성 / 과거 사건 / 변화 방향</label><textarea data-rel="${i}" data-key="detail">${esc(r.detail)}</textarea></div></div>`).join("")||'<p class="muted">등록된 관계가 없습니다.</p>';
+$("relations").querySelectorAll("[data-rel]").forEach(el=>el.onchange=()=>{p.relations[Number(el.dataset.rel)][el.dataset.key]=el.value;persist()});
+$("relations").querySelectorAll("[data-del-rel]").forEach(b=>b.onclick=()=>{p.relations.splice(Number(b.dataset.delRel),1);persist();renderRelations()})}
+$("addRelation").onclick=()=>{let p=current();p.relations.push({a:"",b:"",detail:""});persist();renderRelations()};
+function projectContext(p){return `작품: ${p.title}\n기본 상황: ${p.premise}\n세계관: ${p.world}\n장르/분위기: ${p.genre}\n문체/시점: ${p.style}\n집필 지침: ${p.rules}\n캐릭터:\n${p.characters.map(c=>`- ${c.name}: ${c.appearance}; 성격: ${c.personality}; 말투/배경: ${c.voice}`).join("\n")}\n관계성:\n${p.relations.map(r=>`- ${r.a} ↔ ${r.b}: ${r.detail}`).join("\n")}`}
+function recentContext(p){return p.chapters.slice(-3).map(ch=>`[${ch.title}]\n${ch.text.slice(-3500)}\n선택한 전개: ${ch.choice||"첫 화"}`).join("\n\n")}
+function setStatus(msg,kind=""){let el=$("writingStatus");el.className="status "+kind;el.textContent=msg;el.classList.remove("hidden")}
+function renderWriting(){let p=current();if(!p)return;$("writeProjectName").textContent=p.title;$("chapters").innerHTML=p.chapters.map((ch,i)=>`<article class="card"><div class="chapter-head"><h2>${esc(ch.title||`${i+1}화`)}</h2><span class="pill">${i+1}화</span></div><div class="chapter">${esc(ch.text)}</div><hr class="divider"><div class="row"><button class="secondary" data-rewrite="${i}">이 화 다시 쓰기</button><button class="secondary" data-copy="${i}">복사</button></div></article>`).join("")||'<div class="empty">아직 작성된 화가 없습니다. 첫 화를 생성해 보세요.</div>';
+$("chapters").querySelectorAll("[data-rewrite]").forEach(b=>b.onclick=()=>{let n=Number(b.dataset.rewrite);if(confirm("이 화를 새로 생성할까요? 기존 화와 그 이후의 화는 새 결과로 교체됩니다."))generateChapter(p.chapters[n].choice||"",n)});
+$("chapters").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(p.chapters[Number(b.dataset.copy)].text);alert("복사했어요.")});
+let last=p.chapters[p.chapters.length-1];$("nextChoices").classList.toggle("hidden",!last||!last.choices?.length);if(last?.choices?.length)renderChoices(last.choices)}
+function renderChoices(choices){$("choiceList").innerHTML=choices.map((c,i)=>`<button class="choice" data-choice="${i}">${String.fromCharCode(65+i)}. ${esc(c)}</button>`).join("");$("choiceList").querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>generateChapter(choices[Number(b.dataset.choice)]))}
+async function ask(messages,maxTokens=1200){if(!engine)throw Error("먼저 서재 화면에서 로컬 모델을 불러와 주세요.");let result=await engine.chat.completions.create({messages,temperature:0.85,top_p:0.92,max_tokens:maxTokens});return result.choices?.[0]?.message?.content?.trim()||""}
+async function generateChapter(choice="",replaceIndex=null){if(busy)return;let p=current();if(!p)return;if(!engine){alert("먼저 서재 화면에서 로컬 AI 모델을 불러와 주세요.");view("library");return}
+busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextChoices").classList.add("hidden");setStatus("AI가 이야기를 작성하고 있어요. 기기 발열과 배터리 소모에 유의하세요.");
+try{
+let base=projectContext(p),history=recentContext(p);let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
+let prompt=`너는 사용자의 설정을 엄격하게 지키는 한국어 장편소설 작가다. 설정에 없는 사실을 확정하지 말고, 인물의 성격과 말투 및 관계의 비대칭성을 유지하라. 장면을 요약하지 말고 실제 소설 본문으로 작성하라. 충분한 감각적 묘사와 자연스러운 대화를 사용하되 같은 표현을 반복하지 말라. 모든 등장인물은 성인으로 설정된 경우에만 성적 상황을 다룬다. 미성년자 성적 묘사는 생성하지 않는다.\n\n${base}\n\n이전 이야기:\n${history||"(첫 화)"}\n\n이번 화에서 진행할 전개: ${choice||"사용자가 지정한 전개 없이 설정과 첫 상황에 맞춰 자연스럽게 시작"}\n\n${nextNo}화를 작성하라. 목표 분량은 약 ${p.length}자다. 첫 줄에 '제목: '을 붙이고, 그 다음 줄부터 본문을 작성하라.`;
+let textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],Math.min(4096,Math.max(900,Math.round(p.length*1.7))));
+let titleMatch=textOut.match(/^제목\s*:\s*(.+)$/m),title=titleMatch?titleMatch[1].trim():`${nextNo}화`;let body=textOut.replace(/^제목\s*:\s*.+\n?/m,"").trim();
+if(replaceIndex!==null)p.chapters.splice(replaceIndex);p.chapters.push({id:uid(),title,text:body,choice,choices:[]});p.updated=Date.now();persist();renderWriting();setStatus("본문 완성. 다음 전개 선택지를 만들고 있어요.");
+let choicePrompt=`다음 화에서 가능한 전개 선택지 ${p.choiceCount}개를 제안해라. 방금까지의 이야기와 캐릭터 성격, 관계성을 반영하고 서로 확연히 다른 방향이어야 한다. 한 줄에 하나씩, 번호나 설명 없이 선택지 문장만 출력하라.`;
+let raw=await ask([{role:"system",content:"너는 인터랙티브 소설의 스토리 설계자다."},{role:"user",content:`${base}\n\n최근 이야기:\n${recentContext(p)}\n\n${choicePrompt}`}],500);
+let choices=raw.split("\n").map(x=>x.replace(/^\s*[-*•\d.)]+\s*/,"").trim()).filter(x=>x.length>5).slice(0,p.choiceCount);
+if(choices.length<2)choices=["주요 인물과의 대화를 통해 숨겨진 감정을 확인한다.","사건의 단서를 쫓아 새로운 장소로 향한다.","예상치 못한 외부 사건으로 갈등이 심화된다."].slice(0,p.choiceCount);
+p.chapters[p.chapters.length-1].choices=choices;p.updated=Date.now();persist();renderWriting();setStatus("완료! 다음 전개를 선택해 주세요.","good");
+}catch(e){setStatus("생성 오류: "+e.message,"bad")}finally{busy=false;$("startStory").disabled=false;$("submitCustom").disabled=false}}
+$("startStory").onclick=()=>generateChapter("");
+$("submitCustom").onclick=()=>{let val=$("customChoice").value.trim();if(!val){alert("원하는 전개를 먼저 입력해 주세요.");return}$("customChoice").value="";generateChapter(val)};
+function renderBranches(){let p=current();if(!p){$("branchList").innerHTML='<div class="empty">먼저 서재에서 작품을 선택하세요.</div>';return}
+$("branchList").innerHTML=p.chapters.map((ch,i)=>`<div class="card"><strong>${i+1}화 · ${esc(ch.title)}</strong><p class="muted">선택한 전개: ${esc(ch.choice||"첫 화")}</p><p class="small">${esc(ch.text.slice(0,180))}…</p><button class="secondary" data-goto="${i}">이 화부터 보기</button></div>`).join("")||'<div class="empty">아직 분기가 없습니다.</div>';
+$("branchList").querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>{let n=Number(b.dataset.goto);p.chapters=p.chapters.slice(0,n+1);persist();renderWriting();view("write")})}
+function download(data,name){let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+$("exportProject").onclick=()=>{let p=current();if(p)download(p,`${(p.title||"novel").replace(/[\\/:*?"<>|]/g,"_")}.json`)};
+$("exportAllBtn").onclick=()=>download({format:"mynovel-backup-v1",projects},`mynovel-backup-${new Date().toISOString().slice(0,10)}.json`);
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());let arr=Array.isArray(d.projects)?d.projects:[d];arr.forEach(p=>{if(p&&p.id&&Array.isArray(p.chapters)){p.id=uid();projects.push(p)}});persist();alert("가져오기를 완료했어요.")}catch{alert("올바른 MY NOVEL 백업 파일이 아닙니다.")}e.target.value=""};
+$("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모리에 올라와 있어요.");let id=$("modelSelect").value;$("modelStatus").textContent="WebGPU 확인 및 모델 준비 중…";$("loadModel").disabled=true;try{if(!("gpu" in navigator))throw Error("이 브라우저에서 WebGPU를 지원하지 않습니다. Chrome 최신 버전에서 다시 확인해 주세요.");engine=await CreateMLCEngine(id,{initProgressCallback:p=>{$("modelStatus").textContent=p.text||"모델 다운로드 중…";$("progressBar").style.width=Math.round((p.progress||0)*100)+"%";}});$("modelStatus").textContent="모델 준비 완료. 이제 집필실에서 생성할 수 있어요."; $("modelStatus").className="status good";$("modelBadge").textContent="로컬 AI 준비됨";$("progressBar").style.width="100%"}catch(e){engine=null;$("modelStatus").textContent="모델을 불러오지 못했습니다: "+e.message;$("modelStatus").className="status bad"}finally{$("loadModel").disabled=false}};
+$("unloadModel").onclick=async()=>{if(engine){try{await engine.unload()}catch{}engine=null}$("modelBadge").textContent="AI 미연결";$("modelStatus").textContent="모델을 메모리에서 해제했어요.";$("progressBar").style.width="0%"};
+$("modelSelect").onchange=()=>{if(engine)alert("모델을 바꾸려면 먼저 '메모리에서 해제'를 누르세요.")};
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
+$("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else alert("Chrome 메뉴(⋮)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.")};
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+loadProjects().then(data=>{projects=data;renderProjects()}).catch(()=>renderProjects());

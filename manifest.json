@@ -1,0 +1,10 @@
+{
+  "name": "MY NOVEL — 나만의 소설 창작실",
+  "short_name": "MY NOVEL",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#121117",
+  "theme_color": "#17151d",
+  "description": "기기 안에서 실행하는 개인 AI 소설 창작 도구",
+  "icons": []
+}
