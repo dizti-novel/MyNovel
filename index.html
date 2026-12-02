@@ -101,5 +101,17 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
 <button data-view="write">▧<br>집필실</button>
 <button data-view="branches">⑂<br>분기</button>
 </nav>
+<script>
+document.addEventListener("click",function(e){
+  const button=e.target.closest("nav button[data-view]");
+  if(!button || window.__mynovelAppReady) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const name=button.dataset.view;
+  document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+  const target=document.getElementById("view-"+name);
+  if(target) target.classList.remove("hidden");
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b===button));
+},true);
+</script>
 <script type="module" src="app.js?build=20261202b"></script>
 </body></html>
