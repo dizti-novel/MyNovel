@@ -91,8 +91,9 @@ $("loadModel").onclick=async()=>{if(engine)return alert("모델이 이미 메모
 $("unloadModel").onclick=async()=>{if(engine){try{await engine.exit()}catch{}engine=null}$("modelBadge").textContent="AI 미연결";$("modelStatus").textContent="모델을 메모리에서 해제했어요.";$("progressBar").style.width="0%"};
 $("testModel").onclick=async()=>{
  if(!engine){$("modelStatus").textContent="먼저 모델을 불러와 주세요.";return}
- if(busy){$("modelStatus").textContent="집필 작업이 진행 중입니다. 작업을 마친 뒤 테스트해 주세요.";return}
- const btn=$("testModel");btn.disabled=true;
+ if(busy){$("modelStatus").textContent="다른 AI 작업이 진행 중입니다. 작업을 마친 뒤 테스트해 주세요.";return}
+ const btn=$("testModel");btn.disabled=true;busy=true;
+ $("startStory").disabled=true;$("submitCustom").disabled=true;$("unloadModel").disabled=true;
  let started=Date.now(),first=false,output="";
  $("modelStatus").className="status";
  $("modelStatus").textContent="짧은 응답 테스트 시작 · 첫 토큰 대기 중";
@@ -109,7 +110,10 @@ $("testModel").onclick=async()=>{
  }catch(e){
   $("modelStatus").className="status bad";
   $("modelStatus").textContent="짧은 응답 테스트 오류: "+(e?.message||e);
- }finally{clearInterval(timer);btn.disabled=false}
+ }finally{
+  clearInterval(timer);busy=false;btn.disabled=false;
+  $("startStory").disabled=false;$("submitCustom").disabled=false;$("unloadModel").disabled=false;
+ }
 };
 $("modelSelect").onchange=()=>{if(engine)alert("모델을 바꾸려면 먼저 '메모리에서 해제'를 누르세요.")};
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").hidden=false});
