@@ -50,7 +50,24 @@ busy=true;$("startStory").disabled=true;$("submitCustom").disabled=true;$("nextC
 try{
 let base=projectContext(p),history=recentContext(p);let nextNo=replaceIndex===null?p.chapters.length+1:replaceIndex+1;
 let prompt=`너는 사용자의 설정을 엄격하게 지키는 한국어 장편소설 작가다. 설정에 없는 사실을 확정하지 말고, 인물의 성격과 말투 및 관계의 비대칭성을 유지하라. 장면을 요약하지 말고 실제 소설 본문으로 작성하라. 충분한 감각적 묘사와 자연스러운 대화를 사용하되 같은 표현을 반복하지 말라. 모든 등장인물은 성인으로 설정된 경우에만 성적 상황을 다룬다. 미성년자 성적 묘사는 생성하지 않는다.\n\n${base}\n\n이전 이야기:\n${history||"(첫 화)"}\n\n이번 화에서 진행할 전개: ${choice||"사용자가 지정한 전개 없이 설정과 첫 상황에 맞춰 자연스럽게 시작"}\n\n${nextNo}화를 작성하라. 목표 분량은 약 ${p.length}자다. 첫 줄에 '제목: '을 붙이고, 그 다음 줄부터 본문을 작성하라.`;
-let startedAt=Date.now(),maxChars=Math.round(p.length*1.25);$("generationPhase").textContent="본문 생성 중";let textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],Math.min(4096,Math.max(900,Math.round(p.length*1.7))),(part,all)=>updateGeneration(all,maxChars,startedAt,"본문 생성 중"));
+let startedAt=Date.now(),maxChars=Math.round(p.length*1.25),firstToken=false;
+$("generationPhase").textContent="모델이 문맥을 읽는 중";
+$("generationBar").parentElement.classList.add("waiting");
+$("generationStats").textContent="첫 토큰 대기 중 · 경과 0초";
+const waitTimer=setInterval(()=>{
+ if(!firstToken){
+  const elapsed=(Date.now()-startedAt)/1000;
+  $("generationPhase").textContent="모델이 문맥을 읽는 중";
+  $("generationStats").textContent="첫 토큰 대기 중 · 경과 "+formatTime(elapsed)+" · 아직 본문 출력 전";
+ }
+},1000);
+let textOut;
+try{
+ textOut=await ask([{role:"system",content:"한국어 소설 창작에 집중한다. 사용자가 제공한 가상 세계관 설정을 우선한다."},{role:"user",content:prompt}],Math.min(4096,Math.max(900,Math.round(p.length*1.7))),(part,all)=>{
+  if(!firstToken){firstToken=true;$("generationBar").parentElement.classList.remove("waiting")}
+  updateGeneration(all,maxChars,startedAt,"본문 생성 중")
+ });
+}finally{clearInterval(waitTimer);$("generationBar").parentElement.classList.remove("waiting")}
 $("generationBar").style.width="100%";$("generationStats").textContent=textOut.length.toLocaleString("ko-KR")+"자 생성 완료 · "+formatTime((Date.now()-startedAt)/1000)+" 소요";$("generationPhase").textContent="본문 저장 중";
 let titleMatch=textOut.match(/^제목\s*:\s*(.+)$/m),title=titleMatch?titleMatch[1].trim():`${nextNo}화`;let body=textOut.replace(/^제목\s*:\s*.+\n?/m,"").trim();
 if(replaceIndex!==null)p.chapters.splice(replaceIndex);p.chapters.push({id:uid(),title,text:body,choice,choices:[]});p.updated=Date.now();persist();renderWriting();setStatus("본문 완성. 다음 전개 선택지를 만들고 있어요.");
